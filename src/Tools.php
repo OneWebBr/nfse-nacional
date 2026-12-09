@@ -3,6 +3,7 @@
 namespace Hadder\NfseNacional;
 
 use DOMDocument;
+use InvalidArgumentException;
 use NFePHP\Common\Certificate;
 
 class Tools extends RestCurl
@@ -36,8 +37,18 @@ class Tools extends RestCurl
         return $retorno;
     }
 
+    /**
+     * A partir da versão 1.02 (endpoints v2) tipo e sequência são obrigatórios:
+     * o v2 não tem a listagem GET /nfse/{chave}/eventos.
+     */
     public function consultarNfseEventos($chave, $tipoEvento = null, $nSequencial = null)
     {
+        if ($this->usaEndpointsV2() && (empty($tipoEvento) || empty($nSequencial))) {
+            throw new InvalidArgumentException(
+                'A partir da versão ' . self::VERSAO_ENDPOINTS_V2 . ' (endpoints v2) a consulta de eventos exige '
+                . 'tipoEvento e nSequencial: o v2 não tem a listagem GET /nfse/{chave}/eventos.'
+            );
+        }
         $operacao = str_replace("{chave}", $chave, $this->getOperation('consultar_eventos'));
         if (!$tipoEvento) {
             $operacao = str_replace("/{tipoEvento}/{nSequencial}", "", $operacao);
