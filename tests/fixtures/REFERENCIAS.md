@@ -46,3 +46,24 @@ O comunicado anuncia implantação em produção em 01/12/2026, com as revisões
 1.01 e posteriores passando antes por produção restrita. Isso não declara
 cobertura integral dessas revisões pelo fork. Notas de ajuste e eventos RTC
 continuam sujeitos a cronograma próprio a divulgar. Não há ativação por data.
+
+## Release 2 (24/11/2026)
+
+`LeiauteDps::NT009_RELEASE2` é um perfil adicional; LEGADO e NT009 (Release 1)
+continuam com o contrato anterior. O consumidor escolhe o perfil explicitamente.
+Neste perfil, indDest e dest pertencem a infDPS, depois de toma e antes de interm/serv,
+inclusive sem IBSCBS. Dados na posição anterior são rejeitados em vez de descartados.
+O perfil monta os campos novos de comércio exterior, ajuste de base IBS/CBS de
+comércio exterior e município do evento quando fornecidos pelo consumidor; não
+calcula tributos nem presume o enquadramento fiscal.
+
+Schemas oficiais sem alterações: `storage/schemes/nt009-release2-20261124`.
+Mapa estrutural e hash: `src/Layouts/nt009-release2.json`.
+Fonte: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/esquemas-xsd-producao-restrita-20261124.zip
+Cronograma atualizado: https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-informa-disponibilizado-no-ambiente-de-testes-o-release-2-das-evolucoes-da-nota-tecnica-009
+
+O comunicado de 25/11/2026 prevê Releases 1–3 em produção em 07/12/2026,
+e Release 4 (evoluções do Simples) em 24/12/2026. Isso substitui a previsão de
+01/12 citada na referência histórica acima. O fork não ativa perfis por data.
+Condomínios, notas de ajuste e funcionalidades futuras continuam fora do suporte
+anunciado; os testes comprovam estrutura XSD, não autorização ou regras fiscais.

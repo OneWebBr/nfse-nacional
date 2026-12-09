@@ -63,7 +63,7 @@ class Dps implements DpsInterface
     private function init(?stdClass $dps = null)
     {
         if (!empty($dps)) {
-            $this->std = $this->leiaute === LeiauteDps::NT009
+            $this->std = $this->leiaute !== LeiauteDps::LEGADO
                 ? $this->normalizarNt009($dps)
                 : $this->propertiesToLower($dps);
             if (empty($this->std->version)) {
@@ -84,7 +84,7 @@ class Dps implements DpsInterface
         }
 
         $this->init($std);
-        if ($this->leiaute === LeiauteDps::NT009) {
+        if ($this->leiaute !== LeiauteDps::LEGADO) {
             $this->validarNt009();
         }
         $this->dps = $this->dom->createElement('DPS');
@@ -143,7 +143,7 @@ class Dps implements DpsInterface
                 $this->std->infdps->cmotivoemisti
             );
         }
-        if ($this->leiaute === LeiauteDps::NT009) {
+        if ($this->leiaute !== LeiauteDps::LEGADO) {
             $this->adicionarCampos($infdps_inner, $this->std->infdps, ['finNFSe']);
         }
         if (isset($this->std->infdps->chnfserej)) {
@@ -504,6 +504,10 @@ class Dps implements DpsInterface
             }
         }
 
+        if ($this->leiaute === LeiauteDps::NT009_RELEASE2) {
+            $this->montarDestinatario($infdps_inner, $this->std->infdps);
+        }
+
         //TODO Fazer grupo interm
         //if (isset($this->std->interm)) {
         //    $interm_inner = $this->dom->createElement('interm');
@@ -518,7 +522,7 @@ class Dps implements DpsInterface
             $this->montarValores($infdps_inner);
         }
 
-        if ($this->leiaute === LeiauteDps::NT009) {
+        if ($this->leiaute !== LeiauteDps::LEGADO) {
             if (isset($this->std->infdps->ibscbs)) {
                 $this->montarGrupoNt009($infdps_inner, $this->std->infdps->ibscbs, 'IBSCBS');
             }
@@ -596,7 +600,7 @@ class Dps implements DpsInterface
             );
         }
 
-        if ($this->leiaute === LeiauteDps::NT009) {
+        if ($this->leiaute !== LeiauteDps::LEGADO) {
             $this->dom->addChild(
                 $cserv_inner,
                 'xDescServ',
@@ -610,7 +614,7 @@ class Dps implements DpsInterface
             $comext_inner = $this->dom->createElement('comExt');
             $serv_inner->appendChild($comext_inner);
 
-            if ($this->leiaute === LeiauteDps::NT009) {
+            if ($this->leiaute !== LeiauteDps::LEGADO) {
                 $this->montarComercioExteriorNt009($comext_inner, $this->std->infdps->serv->comext);
             } else {
                 $this->dom->addChild(
@@ -803,8 +807,9 @@ class Dps implements DpsInterface
                 );
             }
 
-            if ($this->leiaute === LeiauteDps::NT009) {
-                $this->adicionarCampos($atvEvento_inner, $this->std->infdps->serv->atvevento, ['idAtvEvt']);
+            if ($this->leiaute !== LeiauteDps::LEGADO) {
+                $campos = $this->leiaute === LeiauteDps::NT009_RELEASE2 ? ['cMun', 'idAtvEvt'] : ['idAtvEvt'];
+                $this->adicionarCampos($atvEvento_inner, $this->std->infdps->serv->atvevento, $campos);
             }
 
             // Endereço do evento
@@ -957,7 +962,7 @@ class Dps implements DpsInterface
 		}
 
 
-        if ($this->leiaute === LeiauteDps::NT009) {
+        if ($this->leiaute !== LeiauteDps::LEGADO) {
             $this->montarAjusteBaseNt009($valores_inner);
         }
 
@@ -1309,7 +1314,7 @@ class Dps implements DpsInterface
     /** Mantém a posição e o contrato de entrada específicos de cada perfil. */
     private function montarDestinatario(DOMElement $pai, stdClass $dados): void
     {
-        if ($this->leiaute === LeiauteDps::NT009) {
+        if ($this->leiaute !== LeiauteDps::LEGADO) {
             $this->adicionarCampos($pai, $dados, ['indDest']);
         } else {
             $this->dom->addChild(
@@ -1477,10 +1482,9 @@ class Dps implements DpsInterface
 
     private function montarComercioExteriorNt009(DOMElement $pai, stdClass $dados): void
     {
-        $this->adicionarCampos($pai, $dados, [
-            'mdPrestacao', 'vincPrest', 'tpMoeda', 'vServMoeda',
-            'mecAFComexP', 'mecAFComexT', 'movTempBens', 'nDI', 'nRE', 'mdic',
-        ]);
+        $estrutura = $this->estruturaNt009()['campos'];
+        $nomes = array_map(fn($campo) => $estrutura[$campo]['nome'], $estrutura['serv/comExt']['filhos']);
+        $this->adicionarCampos($pai, $dados, $nomes);
     }
 
     private function montarAjusteBaseNt009(DOMElement $pai): void
@@ -1510,7 +1514,18 @@ class Dps implements DpsInterface
         if (isset($ibs->finnfse)) {
             throw new InvalidArgumentException('NT009: finNFSe deve ser informado em infDPS, não em IBSCBS.');
         }
-        foreach (['tpnfsecredito', 'tpnfsedebito', 'inddest', 'dest'] as $campo) {
+        $camposNaoSuportados = $this->leiaute === LeiauteDps::NT009_RELEASE2
+            ? ['tpnfsecredito', 'tpnfsedebito']
+            : ['tpnfsecredito', 'tpnfsedebito', 'inddest', 'dest'];
+        if ($this->leiaute === LeiauteDps::NT009_RELEASE2) {
+            if (isset($ibs->inddest) || isset($ibs->dest)) {
+                throw new InvalidArgumentException('NT009 release 2: indDest e dest devem estar diretamente em infDPS.');
+            }
+            if (isset($dps->dest)) {
+                $this->validarGrupoNt009($dps->dest, 'dest');
+            }
+        }
+        foreach ($camposNaoSuportados as $campo) {
             if (isset($dps->{$campo})) {
                 throw new InvalidArgumentException('NT009 release 1: campo não suportado em infDPS: ' . $campo);
             }
@@ -1595,12 +1610,12 @@ class Dps implements DpsInterface
         return $dados;
     }
 
-    /** Metadados de montagem extraídos do XSD PRODREST de 20/10/2026. */
+    /** Metadados de montagem extraídos do XSD oficial de cada release. */
     private function estruturaNt009(): array
     {
         if ($this->estruturaNt009 === null) {
             $this->estruturaNt009 = json_decode(
-                file_get_contents(__DIR__ . '/Layouts/nt009.json'),
+                file_get_contents(__DIR__ . '/Layouts/' . ($this->leiaute === LeiauteDps::NT009_RELEASE2 ? 'nt009-release2.json' : 'nt009.json')),
                 true,
                 512,
                 JSON_THROW_ON_ERROR
