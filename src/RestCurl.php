@@ -3,6 +3,7 @@
 namespace Hadder\NfseNacional;
 
 use Exception;
+use InvalidArgumentException;
 use Hadder\NfseNacional\Common\RestBase;
 use NFePHP\Common\Certificate;
 use NFePHP\Common\Exception\SoapException;
@@ -17,8 +18,17 @@ class RestCurl extends RestBase
         "adn_homologacao" => "https://adn.producaorestrita.nfse.gov.br",
         "adn_producao" => "https://adn.nfse.gov.br",
         "nfse_homologacao" => "https://www.producaorestrita.nfse.gov.br/EmissorNacional",
-        "nfse_producao" => "https://www.nfse.gov.br/EmissorNacional"
+        "nfse_producao" => "https://www.nfse.gov.br/EmissorNacional",
+        // Endpoints v2 (NT 009 v1.02), usados só quando config->versao = "1.02".
+        // A produção restrita não tem endereço v2 separado e já pede a versão 1.02:
+        // o padrão é o mesmo endereço atual, configurável por config->urls ou prefeituras.json.
+        "sefin_v2_homologacao" => "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
+        "sefin_v2_producao" => "https://sefin.nfse.gov.br/v2",
+        "adn_v2_homologacao" => "https://adn.producaorestrita.nfse.gov.br",
+        "adn_v2_producao" => "https://adn.nfse.gov.br/v2"
     ];
+    /** Versão do leiaute (config->versao) que usa os endpoints v2 da Sefin/ADN. */
+    const VERSAO_ENDPOINTS_V2 = '1.02';
     const DEFAULT_OPERATIONS = [
         "consultar_nfse" => "nfse/{chave}",
         "consultar_dps" => "dps/{chave}",
@@ -64,9 +74,18 @@ class RestCurl extends RestBase
             throw new RuntimeException("JSON inválido em $jsonFile");
         }
 
-        $contextData = $json[$context] ?? [];
+        $contextData = $json[(string) $context] ?? [];
 
-        $this->urls = $this->mergeDefaults(self::DEFAULT_URLS, $contextData['urls'] ?? []);
+        $urlOverrides = $contextData['urls'] ?? [];
+        // Prefeitura com endereço próprio (fora da Sefin Nacional) mantém o mesmo endereço na versão 1.02.
+        foreach (['sefin_homologacao', 'sefin_producao', 'adn_homologacao', 'adn_producao'] as $key) {
+            $keyV2 = str_replace('_', '_v2_', $key);
+            if (isset($urlOverrides[$key]) && !isset($urlOverrides[$keyV2])) {
+                $urlOverrides[$keyV2] = $urlOverrides[$key];
+            }
+        }
+        $configUrls = isset($this->config->urls) ? (array) $this->config->urls : [];
+        $this->urls = $this->mergeDefaults(self::DEFAULT_URLS, array_merge($urlOverrides, $configUrls));
 
         $this->operations = $this->mergeDefaults(self::DEFAULT_OPERATIONS, $contextData['operations'] ?? []);
 
@@ -271,29 +290,37 @@ class RestCurl extends RestBase
         return $xml;
     }
 
+    /**
+     * Usa os endpoints v2 (Sefin/ADN) quando config->versao = "1.02".
+     * Campo vazio ou outra versão continua nos endpoints atuais.
+     */
+    public function usaEndpointsV2(): bool
+    {
+        return (string) ($this->config->versao ?? '') === self::VERSAO_ENDPOINTS_V2;
+    }
+
+    /**
+     * URL base da origem, conforme config->tpamb e config->versao.
+     * @param int $origem 1 = Sefin (emissão), 2 = ADN (DANFSe), 3 = Emissor Nacional (DANFSe via portal)
+     */
+    public function getApiUrl(int $origem): string
+    {
+        $ambiente = ($this->config->tpamb ?? null) === 1 ? 'producao' : 'homologacao';
+        $sistema = match ($origem) {
+            1 => 'sefin',
+            2 => 'adn',
+            3 => 'nfse',
+            default => throw new InvalidArgumentException("Origem de URL desconhecida: $origem"),
+        };
+        if ($origem !== 3 && $this->usaEndpointsV2()) {
+            $sistema .= '_v2';
+        }
+        return $this->urls[$sistema . '_' . $ambiente];
+    }
+
     private function resolveUrl(int $origem = 0)
     {
-        switch ($origem) {
-            case 1: // SEFIN
-                $this->url_api = $this->urls['sefin_homologacao'];
-                if ($this->config->tpamb === 1) {
-                    $this->url_api = $this->urls['sefin_producao'];
-                }
-                break;
-            case 2: // ADN
-                $this->url_api = $this->urls['adn_homologacao'];
-                if ($this->config->tpamb === 1) {
-                    $this->url_api = $this->urls['adn_producao'];
-                }
-                break;
-            case 3: // NFSE
-                $this->url_api = $this->urls['nfse_homologacao'];
-                if ($this->config->tpamb === 1) {
-                    $this->url_api = $this->urls['nfse_producao'];
-                }
-                break;
-        }
-
+        $this->url_api = $this->getApiUrl($origem);
     }
 
     private function captureCookies(string $headers, int $origem): void
