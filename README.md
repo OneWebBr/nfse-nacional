@@ -99,3 +99,12 @@ Sem esse trabalho prévio, este repositório **muito provavelmente não existiri
 
 Por fim, meu agradecimento também a todas as pessoas que contribuem com este repositório seja enviando PRs, sugerindo melhorias, corrigindo bugs ou apontando problemas.  
 A lista de contribuidores pode ser vista em: https://github.com/Rainzart/nfse-nacional/graphs/contributors
+### NT 009 — Release 2
+
+A partir de 1.2.0, selecione explicitamente `LeiauteDps::NT009_RELEASE2` para
+o schema de produção restrita de 24/11/2026. `LEGADO` e `NT009` (Release 1)
+continuam disponíveis sem alteração de contrato. Neste novo perfil, informe
+`infDPS.indDest` mesmo sem IBS/CBS, e `infDPS.dest` quando aplicável. Não informe
+esses campos dentro de IBSCBS. Veja `tests/Release2Test.php` e as referências
+em `tests/fixtures/REFERENCIAS.md`. A escolha do perfil e a ativação por ambiente
+e data são responsabilidade da aplicação consumidora.
