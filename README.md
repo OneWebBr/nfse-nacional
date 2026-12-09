@@ -19,6 +19,20 @@ Na configuração do sistema, a variável `prefeitura` pode receber atualmente d
 Porém, **futuramente o padrão adotado será exclusivamente o código IBGE**.  
 Recomenda-se desde já utilizar o código IBGE para evitar ajustes em versões futuras.
 
+### Versão 1.02 (NT 009) e endpoints v2
+
+Com `$config->versao = '1.02'`, a Sefin e o ADN passam a usar os endpoints v2
+(produção: `https://sefin.nfse.gov.br/v2` e `https://adn.nfse.gov.br/v2`). Sem `versao`, ou com outra versão,
+continuam os endereços atuais. Guarde a versão de cada nota: consulta, eventos, cancelamento e DANFSe devem
+usar a mesma versão com que a nota foi emitida.
+
+- Produção restrita: não há endereço v2 separado. O padrão é o endereço atual, e dá para trocar por
+  `$config->urls = ['sefin_v2_homologacao' => '...', 'adn_v2_homologacao' => '...']` (o mesmo vale para
+  qualquer chave de `RestCurl::DEFAULT_URLS`).
+- Prefeitura com endereço próprio no `prefeituras.json` mantém esse endereço na versão 1.02.
+- `consultarNfseEventos()` exige `tipoEvento` e `nSequencial` na versão 1.02: o v2 não tem a listagem
+  `GET /nfse/{chave}/eventos`.
+
 ### Método consultarNfseChave() e encoding
 
 O arquivo XML após o gz_decode está vindo em ISO-8859-1. O método vai passar pelo mb_convert_encoding mantendo ISO, caso você tenha problemas utilize o segundo parâmetro como false como exemplo abaixo:
