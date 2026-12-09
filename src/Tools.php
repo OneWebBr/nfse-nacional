@@ -38,14 +38,14 @@ class Tools extends RestCurl
     }
 
     /**
-     * Na versão 1.02 (endpoints v2) tipo e sequência são obrigatórios:
+     * A partir da versão 1.02 (endpoints v2) tipo e sequência são obrigatórios:
      * o v2 não tem a listagem GET /nfse/{chave}/eventos.
      */
     public function consultarNfseEventos($chave, $tipoEvento = null, $nSequencial = null)
     {
         if ($this->usaEndpointsV2() && (empty($tipoEvento) || empty($nSequencial))) {
             throw new InvalidArgumentException(
-                'Na versão ' . self::VERSAO_ENDPOINTS_V2 . ' (endpoints v2) a consulta de eventos exige '
+                'A partir da versão ' . self::VERSAO_ENDPOINTS_V2 . ' (endpoints v2) a consulta de eventos exige '
                 . 'tipoEvento e nSequencial: o v2 não tem a listagem GET /nfse/{chave}/eventos.'
             );
         }

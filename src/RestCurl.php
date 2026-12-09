@@ -19,7 +19,7 @@ class RestCurl extends RestBase
         "adn_producao" => "https://adn.nfse.gov.br",
         "nfse_homologacao" => "https://www.producaorestrita.nfse.gov.br/EmissorNacional",
         "nfse_producao" => "https://www.nfse.gov.br/EmissorNacional",
-        // Endpoints v2 (NT 009 v1.02), usados só quando config->versao = "1.02".
+        // Endpoints v2 (NT 009 v1.02), usados quando config->versao >= "1.02".
         // A produção restrita não tem endereço v2 separado e já pede a versão 1.02:
         // o padrão é o mesmo endereço atual, configurável por config->urls ou prefeituras.json.
         "sefin_v2_homologacao" => "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
@@ -27,7 +27,7 @@ class RestCurl extends RestBase
         "adn_v2_homologacao" => "https://adn.producaorestrita.nfse.gov.br",
         "adn_v2_producao" => "https://adn.nfse.gov.br/v2"
     ];
-    /** Versão do leiaute (config->versao) que usa os endpoints v2 da Sefin/ADN. */
+    /** Versão mínima do leiaute (config->versao) que usa os endpoints v2 da Sefin/ADN. */
     const VERSAO_ENDPOINTS_V2 = '1.02';
     const DEFAULT_OPERATIONS = [
         "consultar_nfse" => "nfse/{chave}",
@@ -77,7 +77,7 @@ class RestCurl extends RestBase
         $contextData = $json[(string) $context] ?? [];
 
         $urlOverrides = $contextData['urls'] ?? [];
-        // Prefeitura com endereço próprio (fora da Sefin Nacional) mantém o mesmo endereço na versão 1.02.
+        // Prefeitura com endereço próprio (fora da Sefin Nacional) mantém o mesmo endereço a partir da versão 1.02.
         foreach (['sefin_homologacao', 'sefin_producao', 'adn_homologacao', 'adn_producao'] as $key) {
             $keyV2 = str_replace('_', '_v2_', $key);
             if (isset($urlOverrides[$key]) && !isset($urlOverrides[$keyV2])) {
@@ -291,12 +291,16 @@ class RestCurl extends RestBase
     }
 
     /**
-     * Usa os endpoints v2 (Sefin/ADN) quando config->versao = "1.02".
-     * Campo vazio ou outra versão continua nos endpoints atuais.
+     * Usa os endpoints v2 (Sefin/ADN) quando config->versao >= "1.02" (ex.: "1.02", "1.03", "2.00").
+     * Campo vazio, versão anterior ou valor que não é número de versão continua nos endpoints atuais.
      */
     public function usaEndpointsV2(): bool
     {
-        return (string) ($this->config->versao ?? '') === self::VERSAO_ENDPOINTS_V2;
+        $versao = trim((string) ($this->config->versao ?? ''));
+        if (preg_match('/^\d+(\.\d+)*$/', $versao) !== 1) {
+            return false;
+        }
+        return version_compare($versao, self::VERSAO_ENDPOINTS_V2, '>=');
     }
 
     /**
